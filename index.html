@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Vocaliza · Practica tu pronunciación en inglés</title>
+<style>
+  :root {
+    --bg: #0f1220;
+    --card: #1a1f35;
+    --card-2: #232a45;
+    --text: #e7eaf6;
+    --muted: #9aa3c7;
+    --accent: #6c8cff;
+    --accent-2: #4cd4b0;
+    --danger: #ff6b6b;
+    --border: #2c3357;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(1200px 600px at 70% -10%, #1b2548, var(--bg));
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 32px 16px;
+  }
+  .app { width: 100%; max-width: 560px; }
+  header h1 { margin: 0 0 4px; font-size: 26px; letter-spacing: .5px; }
+  header p { margin: 0 0 24px; color: var(--muted); font-size: 14px; }
+  .search {
+    display: flex; gap: 8px; margin-bottom: 20px;
+  }
+  input[type="text"] {
+    flex: 1; padding: 14px 16px; font-size: 16px;
+    background: var(--card); color: var(--text);
+    border: 1px solid var(--border); border-radius: 12px; outline: none;
+  }
+  input[type="text"]:focus { border-color: var(--accent); }
+  button {
+    cursor: pointer; border: none; border-radius: 12px;
+    font-size: 15px; font-weight: 600; padding: 14px 18px;
+    background: var(--accent); color: white; transition: transform .05s, opacity .2s;
+  }
+  button:hover { opacity: .9; }
+  button:active { transform: scale(.97); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 20px; margin-bottom: 16px;
+  }
+  .word-row { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .word { font-size: 32px; font-weight: 700; }
+  .ipa { font-size: 20px; color: var(--accent-2); font-family: "Cambria Math", Georgia, serif; }
+  .meaning { color: var(--muted); font-size: 14px; margin-top: 10px; line-height: 1.5; }
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+  .btn-ghost { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
+  .btn-accent2 { background: var(--accent-2); color: #06281f; }
+  .btn-danger { background: var(--danger); }
+  .rec-dot {
+    display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+    background: white; margin-right: 8px; vertical-align: middle;
+  }
+  .recording .rec-dot { animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .2 } }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 14px; line-height: 1.5; }
+  .status { font-size: 13px; color: var(--muted); min-height: 18px; margin-top: 8px; }
+  .error { color: var(--danger); }
+  .modes { display: flex; gap: 6px; margin-bottom: 14px; }
+  .mode-btn {
+    flex: 1; background: var(--card); border: 1px solid var(--border);
+    color: var(--muted); font-weight: 600;
+  }
+  .mode-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .examples { margin-top: 8px; }
+  .chip {
+    display: inline-block; background: var(--card-2); border: 1px solid var(--border);
+    color: var(--text); padding: 6px 12px; border-radius: 20px; font-size: 13px;
+    margin: 4px 4px 0 0; cursor: pointer;
+  }
+  .chip:hover { border-color: var(--accent); }
+  audio { width: 100%; margin-top: 12px; }
+  .score { display: flex; align-items: center; gap: 16px; margin-top: 18px; }
+  .score-num {
+    font-size: 36px; font-weight: 800; width: 78px; text-align: center;
+    border-radius: 14px; padding: 10px 0; background: var(--card-2);
+    border: 1px solid var(--border); color: var(--muted);
+  }
+  .score-info { flex: 1; }
+  .score-bar {
+    height: 10px; background: var(--card-2); border: 1px solid var(--border);
+    border-radius: 6px; overflow: hidden;
+  }
+  .score-fill { height: 100%; width: 0; background: var(--accent-2); transition: width .4s ease; }
+  .score-msg { font-size: 13px; color: var(--muted); margin-top: 9px; line-height: 1.45; }
+  .hidden { display: none; }
+  .small { font-size: 12px; color: var(--muted); display:block; margin-top:14px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>🎙️ Vocaliza</h1>
+    <p>Escribe una palabra en inglés, escucha cómo se pronuncia y grábate para comparar.</p>
+  </header>
+
+  <div class="modes">
+    <button class="mode-btn active" data-mode="word">🔤 Palabra</button>
+    <button class="mode-btn" data-mode="phrase">💬 Frase</button>
+  </div>
+
+  <div class="search">
+    <input type="text" id="wordInput" placeholder="Ej: water, schedule, comfortable…" autocomplete="off" />
+    <button id="searchBtn">Buscar</button>
+  </div>
+
+  <div class="examples" id="examplesWord">
+    <span class="chip">water</span>
+    <span class="chip">schedule</span>
+    <span class="chip">comfortable</span>
+    <span class="chip">thorough</span>
+    <span class="chip">vocabulary</span>
+  </div>
+
+  <div class="examples hidden" id="examplesPhrase">
+    <span class="chip">How are you?</span>
+    <span class="chip">Nice to meet you</span>
+    <span class="chip">Could you help me, please?</span>
+    <span class="chip">I would like a coffee</span>
+    <span class="chip">What time is it?</span>
+  </div>
+
+  <div id="result" class="hidden">
+    <div class="card">
+      <div class="word-row">
+        <span class="word" id="word"></span>
+        <span class="ipa" id="ipa"></span>
+      </div>
+      <div class="meaning" id="meaning"></div>
+      <div class="controls">
+        <button id="playBtn" class="btn-accent2">🔊 Escuchar referencia</button>
+        <button id="slowBtn" class="btn-ghost">🐢 Lento</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <strong>Tu turno</strong>
+      <div class="hint">Pulsa grabar, di la palabra en voz alta, y luego compárate con la referencia.</div>
+      <div class="controls">
+        <button id="recBtn" class="btn-ghost"><span class="rec-dot"></span>Grabar</button>
+      </div>
+      <div id="status" class="status"></div>
+      <audio id="myAudio" controls class="hidden"></audio>
+
+      <div class="small">Comparador — escucha ambas y nota la diferencia</div>
+      <div class="controls">
+        <button id="cmpRefBtn" class="btn-ghost">🔊 Referencia</button>
+        <button id="playMineBtn" class="btn-accent2" disabled>▶️ Mi grabación</button>
+      </div>
+
+      <div class="score">
+        <div class="score-num" id="scoreNum">--</div>
+        <div class="score-info">
+          <div class="score-bar"><div class="score-fill" id="scoreFill"></div></div>
+          <div class="score-msg" id="scoreMsg">Graba para obtener tu calificación de 0 a 100.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="globalStatus" class="status"></div>
+</div>
+
+<script>
+const API = "https://api.dictionaryapi.dev/api/v2/entries/en/";
+
+const $ = (id) => document.getElementById(id);
+const wordInput = $("wordInput");
+const resultEl = $("result");
+const globalStatus = $("globalStatus");
+
+let mode = "word";        // "word" | "phrase"
+let refAudioUrl = null;   // audio de la API (si existe)
+let currentWord = "";
+let mediaRecorder = null;
+let chunks = [];
+let myAudioUrl = null;
+
+// --- Reconocimiento de voz para la calificación ---
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const scoringSupported = !!SR;
+let recognition = null;
+let recognizedText = "";
+
+// Distancia de Levenshtein entre dos cadenas
+function levenshtein(a, b) {
+  const m = a.length, n = b.length;
+  if (!m) return n;
+  if (!n) return m;
+  let prev = Array.from({ length: n + 1 }, (_, i) => i);
+  for (let i = 1; i <= m; i++) {
+    let cur = [i];
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+    }
+    prev = cur;
+  }
+  return prev[n];
+}
+
+function normalize(s) {
+  return s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim();
+}
+
+// Similitud 0..100 (palabra suelta o frase completa)
+function similarity(target, heard) {
+  target = normalize(target);
+  heard = normalize(heard);
+  if (!target || !heard) return 0;
+  const dist = levenshtein(target, heard);
+  const sim = 1 - dist / Math.max(target.length, heard.length);
+  return Math.max(0, Math.round(sim * 100));
+}
+
+function paintScore(score, heard) {
+  const num = $("scoreNum"), fill = $("scoreFill"), msg = $("scoreMsg");
+  num.textContent = score;
+  fill.style.width = score + "%";
+  let color, label;
+  if (score >= 85)      { color = "var(--accent-2)"; label = "¡Excelente! Muy buena pronunciación."; }
+  else if (score >= 65) { color = "var(--accent)";   label = "Bien, pero puedes pulirla un poco."; }
+  else if (score >= 40) { color = "#e8b84b";          label = "Se entiende a medias. Inténtalo de nuevo."; }
+  else                  { color = "var(--danger)";    label = "Difícil de entender. Escucha la referencia y repite."; }
+  num.style.color = color;
+  num.style.borderColor = color;
+  fill.style.background = color;
+  msg.innerHTML = label + (heard ? ` <span style="color:var(--muted)">Te escuché: “${heard}”.</span>` : "");
+}
+
+function resetScore() {
+  $("scoreNum").textContent = "--";
+  $("scoreNum").style.color = "var(--muted)";
+  $("scoreNum").style.borderColor = "var(--border)";
+  $("scoreFill").style.width = "0";
+  $("scoreMsg").textContent = scoringSupported
+    ? "Graba para obtener tu calificación de 0 a 100."
+    : "La calificación automática requiere Chrome o Edge.";
+}
+
+// --- Cambiar entre modo Palabra / Frase ---
+function setMode(m) {
+  if (m === mode) return;
+  mode = m;
+  document.querySelectorAll(".mode-btn").forEach(b =>
+    b.classList.toggle("active", b.dataset.mode === m));
+  $("examplesWord").classList.toggle("hidden", m !== "word");
+  $("examplesPhrase").classList.toggle("hidden", m !== "phrase");
+  wordInput.value = "";
+  wordInput.placeholder = m === "word"
+    ? "Ej: water, schedule, comfortable…"
+    : "Ej: How are you? · Nice to meet you…";
+  $("searchBtn").textContent = m === "word" ? "Buscar" : "Practicar";
+  resultEl.classList.add("hidden");
+  globalStatus.textContent = "";
+  globalStatus.className = "status";
+}
+
+// --- Buscar palabra / cargar frase ---
+async function lookup(text) {
+  text = text.trim();
+  if (!text) return;
+
+  if (mode === "phrase") {
+    renderPhrase(text);
+    return;
+  }
+
+  const word = text.toLowerCase();
+  globalStatus.textContent = "Buscando…";
+  globalStatus.className = "status";
+  try {
+    const res = await fetch(API + encodeURIComponent(word));
+    if (!res.ok) throw new Error("No se encontró la palabra.");
+    const data = await res.json();
+    renderWord(word, data[0]);
+    globalStatus.textContent = "";
+  } catch (e) {
+    resultEl.classList.add("hidden");
+    globalStatus.textContent = "⚠️ " + e.message + " Revisa la ortografía.";
+    globalStatus.className = "status error";
+  }
+}
+
+function renderPhrase(phrase) {
+  currentWord = phrase;
+  refAudioUrl = null;                 // las frases siempre usan síntesis de voz
+  const w = $("word");
+  w.textContent = phrase;
+  w.style.fontSize = "22px";          // más pequeño: las frases son largas
+  $("ipa").textContent = "";          // sin IPA para frases
+  $("meaning").textContent = "Frase de práctica · escúchala y repítela.";
+  resultEl.classList.remove("hidden");
+  globalStatus.textContent = "";
+  globalStatus.className = "status";
+  resetRecording();
+}
+
+function renderWord(word, entry) {
+  currentWord = word;
+  $("word").style.fontSize = "32px";
+  $("word").textContent = entry.word || word;
+
+  const phonetics = entry.phonetics || [];
+  const isUS = (x) => x.audio && /-us\.(mp3|ogg|wav)/i.test(x.audio);
+
+  // Audio de referencia: preferir la pronunciación estadounidense (-us)
+  refAudioUrl = null;
+  const usAudio = phonetics.find(isUS);
+  const anyAudio = phonetics.find(x => x.audio && x.audio.trim());
+  if (usAudio) refAudioUrl = usAudio.audio;
+  else if (anyAudio) refAudioUrl = anyAudio.audio;
+
+  // IPA: preferir la transcripción del registro estadounidense
+  let ipa = (usAudio && usAudio.text) || "";
+  if (!ipa) {
+    const usText = phonetics.find(x => x.text && /-us\./i.test(x.audio || ""));
+    ipa = (usText && usText.text) || entry.phonetic ||
+          (phonetics.find(x => x.text) || {}).text || "";
+  }
+  $("ipa").textContent = ipa || "";
+
+  // Significado (primera definición)
+  let meaning = "";
+  if (entry.meanings && entry.meanings[0]) {
+    const m = entry.meanings[0];
+    const def = m.definitions && m.definitions[0] ? m.definitions[0].definition : "";
+    meaning = `(${m.partOfSpeech}) ${def}`;
+  }
+  $("meaning").textContent = meaning;
+
+  resultEl.classList.remove("hidden");
+  resetRecording();
+}
+
+// --- Reproducir referencia ---
+function playReference(slow = false) {
+  if (refAudioUrl && !slow) {
+    const a = new Audio(refAudioUrl);
+    a.play().catch(() => speak(currentWord, slow));
+  } else {
+    speak(currentWord, slow);
+  }
+}
+
+function speak(text, slow) {
+  if (!("speechSynthesis" in window)) {
+    globalStatus.textContent = "Tu navegador no soporta síntesis de voz.";
+    return;
+  }
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "en-US";
+  u.rate = slow ? 0.55 : 0.9;
+  // preferir una voz de inglés estadounidense (en-US)
+  const voices = window.speechSynthesis.getVoices();
+  const usVoice =
+    voices.find(v => v.lang && v.lang.replace("_", "-").toLowerCase() === "en-us") ||
+    voices.find(v => v.lang && v.lang.toLowerCase().startsWith("en-us")) ||
+    voices.find(v => v.lang && v.lang.toLowerCase().startsWith("en"));
+  if (usVoice) u.voice = usVoice;
+  window.speechSynthesis.speak(u);
+}
+
+// --- Grabación de voz ---
+async function toggleRecording() {
+  const recBtn = $("recBtn");
+  if (mediaRecorder && mediaRecorder.state === "recording") {
+    mediaRecorder.stop();
+    if (recognition) try { recognition.stop(); } catch (_) { /* ya detenido */ }
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    mediaRecorder = new MediaRecorder(stream);
+    chunks = [];
+    mediaRecorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    mediaRecorder.onstop = () => {
+      const blob = new Blob(chunks, { type: "audio/webm" });
+      if (myAudioUrl) URL.revokeObjectURL(myAudioUrl);
+      myAudioUrl = URL.createObjectURL(blob);
+      const audio = $("myAudio");
+      audio.src = myAudioUrl;
+      audio.classList.remove("hidden");
+      $("playMineBtn").disabled = false;
+      $("status").textContent = "✅ Grabación lista. Compárala con la referencia.";
+      stream.getTracks().forEach(t => t.stop());
+      // restaurar el botón
+      recBtn.classList.remove("recording");
+      recBtn.innerHTML = '<span class="rec-dot"></span>Grabar';
+    };
+    mediaRecorder.start();
+    startScoring();
+    recBtn.classList.add("recording");
+    recBtn.innerHTML = '<span class="rec-dot"></span>Detener';
+    $("status").textContent = "🔴 Grabando… di la palabra y pulsa Detener.";
+  } catch (e) {
+    $("status").textContent = "No se pudo acceder al micrófono. Concede el permiso.";
+    $("status").className = "status error";
+  }
+}
+
+// Inicia el reconocimiento de voz que produce la calificación
+function startScoring() {
+  if (!scoringSupported) { resetScore(); return; }
+  recognizedText = "";
+  $("scoreNum").textContent = "…";
+  $("scoreNum").style.color = "var(--muted)";
+  $("scoreMsg").textContent = "Escuchando tu voz para calificarte…";
+
+  recognition = new SR();
+  recognition.lang = "en-US";
+  recognition.continuous = mode === "phrase";
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+
+  recognition.onresult = (e) => {
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) recognizedText += e.results[i][0].transcript + " ";
+    }
+  };
+  recognition.onerror = (e) => {
+    if (e.error === "no-speech") {
+      paintScore(0, "");
+      $("scoreMsg").textContent = "No detecté tu voz. Acércate al micrófono e inténtalo de nuevo.";
+    }
+  };
+  recognition.onend = () => {
+    const heard = recognizedText.trim();
+    if (heard) paintScore(similarity(currentWord, heard), heard);
+    else if ($("scoreNum").textContent === "…") {
+      $("scoreNum").textContent = "--";
+      $("scoreMsg").textContent = "No detecté tu voz. Inténtalo de nuevo.";
+    }
+    recognition = null;
+  };
+
+  try { recognition.start(); }
+  catch (_) { recognition = null; resetScore(); }
+}
+
+function resetRecording() {
+  const recBtn = $("recBtn");
+  if (mediaRecorder && mediaRecorder.state === "recording") mediaRecorder.stop();
+  if (recognition) try { recognition.stop(); } catch (_) { /* ya detenido */ }
+  recBtn.classList.remove("recording");
+  recBtn.innerHTML = '<span class="rec-dot"></span>Grabar';
+  $("playMineBtn").disabled = true;
+  $("myAudio").classList.add("hidden");
+  $("status").textContent = "";
+  $("status").className = "status";
+  resetScore();
+}
+
+// --- Eventos ---
+document.querySelectorAll(".mode-btn").forEach(b =>
+  b.addEventListener("click", () => setMode(b.dataset.mode)));
+$("searchBtn").addEventListener("click", () => lookup(wordInput.value));
+wordInput.addEventListener("keydown", (e) => { if (e.key === "Enter") lookup(wordInput.value); });
+$("playBtn").addEventListener("click", () => playReference(false));
+$("slowBtn").addEventListener("click", () => playReference(true));
+$("cmpRefBtn").addEventListener("click", () => playReference(false));
+$("recBtn").addEventListener("click", () => toggleRecording());
+$("playMineBtn").addEventListener("click", () => {
+  if (myAudioUrl) new Audio(myAudioUrl).play();
+});
+document.querySelectorAll(".chip").forEach(chip => {
+  chip.addEventListener("click", () => {
+    wordInput.value = chip.textContent;
+    lookup(chip.textContent);
+  });
+});
+
+// Cargar voces (algunos navegadores las cargan async)
+if ("speechSynthesis" in window) {
+  window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+}
+
+// Estado inicial de la calificación (refleja si el navegador la soporta)
+resetScore();
+</script>
+</body>
+</html>
